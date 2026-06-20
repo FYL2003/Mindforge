@@ -105,6 +105,11 @@ export default function DeckDetail() {
     [fetchedCards, id]
   );
 
+  const existingFronts = useMemo(
+    () => new Set(cards.map((c) => (c.front_text || '').trim().toLowerCase())),
+    [cards]
+  );
+
   const closeModal = () => {
     setShowForm(false);
     setTimeout(() => setEditingCard(null), 200);
@@ -431,6 +436,7 @@ export default function DeckDetail() {
             onSubmit={(rows) => bulkCreateCards.mutate(rows)}
             onCancel={() => setShowBulkAdd(false)}
             isLoading={bulkCreateCards.isPending}
+            existingFronts={existingFronts}
           />
         </DialogContent>
       </Dialog>
