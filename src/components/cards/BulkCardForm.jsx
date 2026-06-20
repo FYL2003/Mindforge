@@ -27,14 +27,35 @@ function parseRows(text, sep = '|') {
     .filter((row) => row.front_text);
 }
 
-export default function BulkCardForm({ onSubmit, onCancel, isLoading }) {
+/**
+ * Drop duplicate cards by normalized front (trimmed, lowercased): repeats within
+ * the batch and fronts already present in the deck (`existingFronts`). First wins.
+ */
+function dedupe(rows, existingFronts) {
+  const seen = new Set(existingFronts);
+  const unique = [];
+  let dupes = 0;
+  for (const r of rows) {
+    const key = r.front_text.trim().toLowerCase();
+    if (seen.has(key)) { dupes += 1; continue; }
+    seen.add(key);
+    unique.push(r);
+  }
+  return { unique, dupes };
+}
+
+export default function BulkCardForm({ onSubmit, onCancel, isLoading, existingFronts }) {
   const [text, setText] = useState('');
   const rows = useMemo(() => parseRows(text), [text]);
+  const { unique, dupes } = useMemo(
+    () => dedupe(rows, existingFronts ?? new Set()),
+    [rows, existingFronts]
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (rows.length === 0) return;
-    onSubmit(rows);
+    if (unique.length === 0) return;
+    onSubmit(unique);
   };
 
   return (
@@ -54,7 +75,7 @@ export default function BulkCardForm({ onSubmit, onCancel, isLoading }) {
         />
         <p className="text-xs text-muted-foreground">
           {rows.length > 0
-            ? `${rows.length} card${rows.length !== 1 ? 's' : ''} will be added.`
+            ? `${unique.length} card${unique.length !== 1 ? 's' : ''} will be added.${dupes > 0 ? ` ${dupes} duplicate${dupes !== 1 ? 's' : ''} skipped.` : ''}`
             : 'The first "|" splits front from back. Use a line of "---" between cards to allow multi-line backs.'}
         </p>
       </div>
@@ -63,8 +84,8 @@ export default function BulkCardForm({ onSubmit, onCancel, isLoading }) {
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
         )}
-        <Button type="submit" disabled={isLoading || rows.length === 0}>
-          {isLoading ? 'Adding…' : `Add ${rows.length || ''} card${rows.length !== 1 ? 's' : ''}`}
+        <Button type="submit" disabled={isLoading || unique.length === 0}>
+          {isLoading ? 'Adding…' : `Add ${unique.length || ''} card${unique.length !== 1 ? 's' : ''}`}
         </Button>
       </div>
     </form>
